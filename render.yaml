@@ -1,0 +1,10 @@
+# Blueprint dla Render: New → Blueprint → wybierz to repozytorium.
+services:
+  - type: web
+    name: rocket-or-not
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /healthz
