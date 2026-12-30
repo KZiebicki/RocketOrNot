@@ -1,7 +1,9 @@
 import { config as defaultConfig } from '../config.js';
 import { createId, createToken } from '../util/ids.js';
 import { GameError } from '../util/errors.js';
+import { judgeGuess, normalizeAnswer } from './matching.js';
 import { Phase } from './phases.js';
+import { createQuestion } from './question.js';
 import { scoreVote } from './scoring.js';
 import { buildView } from './views.js';
 
@@ -89,6 +91,7 @@ export class Room {
     this.updateHostWatch();
     this.sync();
     this.sendImages(player);
+    this.sendChat(player);
   }
 
   detach(player, socketId) {
@@ -186,7 +189,7 @@ export class Room {
     this.sync();
   }
 
-  startRound({ answer, crop, images }) {
+  startRound({ question, crop, images }) {
     this.requirePhase(Phase.PREPARE);
     this.requireOpponents();
 
@@ -196,13 +199,14 @@ export class Room {
     this.round = {
       id: createId(),
       authorId: this.hostId,
-      answer,
+      question: createQuestion(question),
       crop,
       images,
       startedAt,
       endsAt: startedAt + this.settings.roundSeconds * 1000,
       participants: new Set([...this.players.keys()].filter((id) => id !== this.hostId)),
-      votes: new Map(),
+      votes: new Map(), // id gracza → { choice, correct, votedAt }; na czacie tylko trafienia
+      chat: [],
       results: null,
     };
     this.phase = Phase.VOTING;
@@ -212,16 +216,101 @@ export class Room {
     for (const player of this.connectedPlayers()) this.sendImages(player);
   }
 
-  castVote(player, { roundId, choice }) {
+  requireOpenRound(roundId) {
     const { round } = this;
     if (this.phase !== Phase.VOTING || round.id !== roundId || this.now() > round.endsAt) {
       throw new GameError('VOTE_CLOSED', 'Głosowanie już się skończyło.');
     }
-    if (!round.participants.has(player.id)) throw new GameError('NOT_PARTICIPANT', 'Nie bierzesz udziału w tej rundzie.');
-    if (round.votes.has(player.id)) throw new GameError('ALREADY_VOTED', 'Twój głos jest już zapisany.');
+    return round;
+  }
 
-    round.votes.set(player.id, { choice, votedAt: this.now() });
+  /** Wspólne warunki dla głosu i wpisu na czacie. */
+  requireCanAnswer(player, roundId) {
+    const round = this.requireOpenRound(roundId);
+    if (!round.participants.has(player.id)) throw new GameError('NOT_PARTICIPANT', 'Nie bierzesz udziału w tej rundzie.');
+    if (round.votes.has(player.id)) throw new GameError('ALREADY_VOTED', 'Twoja odpowiedź jest już zapisana.');
+    return round;
+  }
+
+  castVote(player, { roundId, choice }) {
+    const round = this.requireCanAnswer(player, roundId);
+    const { question } = round;
+    if (!question.options.some((o) => o.id === choice)) throw new GameError('INVALID', 'Nie ma takiej odpowiedzi.');
+    round.votes.set(player.id, { choice, correct: question.correct.has(choice), votedAt: this.now() });
     this.sync();
+    this.checkAllVoted();
+  }
+
+  // ───────────────────────── Zgadywanie na czacie ─────────────────────────
+
+  /** Wpis gracza. Zwraca ocenę, którą dostaje tylko on. */
+  sendGuess(player, { roundId, text }) {
+    const round = this.requireCanAnswer(player, roundId);
+    if (round.question.kind !== 'chat') throw new GameError('INVALID', 'W tej rundzie wybierasz jedną z opcji.');
+    const now = this.now();
+    if (now - (player.lastGuessAt ?? 0) < this.config.guessIntervalMs) throw new GameError('RATE_LIMIT', 'Wolniej, jedna odpowiedź naraz.');
+    player.lastGuessAt = now;
+
+    const normalized = normalizeAnswer(text);
+    const verdict = judgeGuess(normalized, round.question.accepted);
+    const message = { id: createId(), playerId: player.id, nick: player.nick, color: player.color, text, normalized, verdict, at: now };
+    round.chat.push(message);
+    if (round.chat.length > this.config.chatHistoryMax) round.chat.shift();
+    for (const reader of this.connectedPlayers()) {
+      const visible = this.chatMessageFor(reader, message);
+      if (visible) this.transport.send(reader.socketId, 'round:chat', { roundId: round.id, message: visible });
+    }
+
+    if (verdict === 'correct') {
+      round.votes.set(player.id, { choice: text, correct: true, votedAt: now });
+      this.sync();
+      this.checkAllVoted();
+    }
+    return verdict;
+  }
+
+  /**
+   * Kto widzi treść wpisu. Trafienia, literówki i zdania zawierające odpowiedź zdradziłyby ją
+   * innym, więc ich treść dostaje tylko autor wpisu i autor zdjęcia.
+   */
+  chatMessageFor(reader, message) {
+    const { id, playerId, nick, color, text, verdict } = message;
+    const insider = reader.id === playerId || reader.id === this.round.authorId;
+    if (verdict === 'wrong' || insider) return { id, playerId, nick, color, verdict, text };
+    if (verdict === 'correct') return { id, playerId, nick, color, verdict };
+    return null;
+  }
+
+  sendChat(player) {
+    if (this.phase !== Phase.VOTING || this.round.question.kind !== 'chat' || !player.socketId) return;
+    const messages = this.round.chat.map((m) => this.chatMessageFor(player, m)).filter(Boolean);
+    this.transport.send(player.socketId, 'round:chat', { roundId: this.round.id, messages });
+  }
+
+  /**
+   * Host uznaje wpis, którego nie przewidział (np. synonim). Zalicza się każdemu, kto napisał
+   * to samo – z czasem jego pierwszego takiego wpisu, a nie chwili uznania.
+   */
+  acceptGuess(player, { roundId, messageId }) {
+    const round = this.requireOpenRound(roundId);
+    if (round.authorId !== player.id) throw new GameError('NOT_HOST', 'Uznać odpowiedź może tylko autor zdjęcia.');
+    const picked = round.chat.find((m) => m.id === messageId);
+    if (!picked) throw new GameError('INVALID', 'Nie ma już tej wiadomości.');
+    if (picked.verdict === 'correct') return;
+
+    round.question.accepted.push(picked.normalized);
+    round.question.answers.push(picked.text);
+    round.chat = round.chat.filter((message) => {
+      if (message.normalized !== picked.normalized || message.verdict === 'correct') return true;
+      if (round.votes.has(message.playerId)) return false; // powtórka albo gracz trafił już inaczej
+      if (round.participants.has(message.playerId)) {
+        round.votes.set(message.playerId, { choice: message.text, correct: true, votedAt: message.at });
+      }
+      message.verdict = 'correct';
+      return true;
+    });
+    this.sync();
+    for (const reader of this.connectedPlayers()) this.sendChat(reader);
     this.checkAllVoted();
   }
 
@@ -257,14 +346,17 @@ export class Room {
       const player = this.players.get(id);
       const vote = round.votes.get(id);
       const points = vote
-        ? scoreVote({ ...vote, answer: round.answer, startedAt: round.startedAt, endsAt: round.endsAt, speedBonus: this.settings.speedBonus })
+        ? scoreVote({ ...vote, startedAt: round.startedAt, endsAt: round.endsAt, speedBonus: this.settings.speedBonus })
         : { base: 0, bonus: 0, total: 0 };
-      const outcome = !vote ? 'missed' : vote.choice === round.answer ? 'correct' : 'wrong';
+      // Na czacie „pomyłka” to ktoś, kto próbował i nie trafił; pokazujemy jego ostatni wpis.
+      const lastGuess = vote ? null : round.chat.findLast((m) => m.playerId === id)?.text;
+      const outcome = vote?.correct ? 'correct' : vote || lastGuess ? 'wrong' : 'missed';
+      const choice = round.question.options.find((o) => o.id === vote?.choice)?.text ?? vote?.choice ?? lastGuess ?? null;
 
       player.played += 1;
       player.score += points.total;
       if (outcome === 'correct') player.correct += 1;
-      return { id, nick: player.nick, color: player.color, choice: vote?.choice ?? null, outcome, ...points };
+      return { id, nick: player.nick, color: player.color, choice, outcome, ...points };
     }).sort((a, b) => b.total - a.total || a.nick.localeCompare(b.nick, 'pl'));
 
     this.phase = Phase.RESULTS;

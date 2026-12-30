@@ -16,17 +16,18 @@ test('pełne zdjęcie dostają wyłącznie ci, którzy się pomylili lub nie zag
     assert.equal(p.images()[0].kind, 'fragment');
     assert.ok(p.images()[0].data.equals(FRAGMENT));
     assert.equal(containsFull(p), false);
-    assert.equal('answer' in p.state.round, false);
+    assert.equal('answers' in p.state.round, false);
     assert.equal('voters' in p.state.round, false);
     assert.equal(JSON.stringify(p.state).includes('token'), false);
   }
-  assert.equal(host.state.round.answer, 'rocket');
+  assert.deepEqual(host.state.round.answers, ['rocket']);
 
   await good.ok('vote:cast', { roundId, choice: 'rocket' });
   await bad.ok('vote:cast', { roundId, choice: 'not' });
   await silent.until((s) => s.round.votedCount === 2);
   assert.equal(containsFull(bad), false, 'przed końcem rundy nikt nie dostaje całości');
-  assert.equal(JSON.stringify(bad.state).includes('rocket'), false);
+  assert.equal(bad.state.round.votedCount, 2);
+  assert.equal('results' in bad.state.round, false);
 
   await host.ok('round:finish');
   for (const p of [good, bad, silent]) await p.until((s) => s.phase === 'results');
@@ -138,7 +139,7 @@ test('gdy host zniknie, rolę przejmuje gracz; stary host wraca jako gracz', asy
   host.socket.disconnect();
   await a.until((s) => s.me.isHost);
   assert.equal(b.state.me.isHost, false);
-  assert.equal('answer' in a.state.round, false, 'nowy host nadal gra w tej rundzie i nie zna odpowiedzi');
+  assert.equal('answers' in a.state.round, false, 'nowy host nadal gra w tej rundzie i nie zna odpowiedzi');
   await a.ok('round:finish');
   await a.until((s) => s.phase === 'results');
 

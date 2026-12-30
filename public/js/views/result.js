@@ -1,6 +1,6 @@
 import { countTo, h, reducedMotion } from '../dom.js';
 import { sound } from '../sound.js';
-import { answerTag, photoFrame } from '../ui/parts.js';
+import { answersLabel, answerTags, photoFrame } from '../ui/parts.js';
 
 const AUTO_SUMMARY_MS = 5000;
 
@@ -11,7 +11,6 @@ const AUTO_SUMMARY_MS = 5000;
  */
 export function resultView(state, ctx) {
   const mine = state.round.results.find((r) => r.id === state.me.id);
-  const { answer } = state.round;
   const correct = mine.outcome === 'correct';
   const next = h('button.btn.plain', { type: 'button', onclick: () => ctx.showSummary() }, 'Zobacz wyniki rundy');
   sound.play(correct ? 'correct' : 'wrong');
@@ -25,7 +24,7 @@ export function resultView(state, ctx) {
         h('h1', 'Dobrze!'),
         points,
         h('p', mine.bonus ? `${mine.base} za trafienie i ${mine.bonus} za szybkość` : `${mine.base} za trafienie`),
-        h('p.result-answer', 'Prawidłowa odpowiedź: ', answerTag(answer)),
+        h('p.result-answer', answersLabel(state.round), answerTags(state.round)),
         next),
       update() {},
       destroy: () => clearTimeout(timer),
@@ -39,7 +38,7 @@ export function resultView(state, ctx) {
     el: h('div.result.wrong',
       h('header.result-head',
         h('h1', mine.outcome === 'missed' ? 'Czas minął' : 'Pudło'),
-        h('p.result-answer', 'Prawidłowa odpowiedź: ', answerTag(answer)),
+        h('p.result-answer', answersLabel(state.round), answerTags(state.round)),
         h('p.muted', mine.outcome === 'missed' ? 'Brak głosu, 0 punktów.' : '0 punktów w tej rundzie.')),
       photo.el, next),
     update() {},

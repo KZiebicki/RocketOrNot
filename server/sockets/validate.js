@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { normalizeAnswer } from '../game/matching.js';
 import { GameError } from '../util/errors.js';
 
 /** Walidatory danych przychodzących. Zwracają nowy, oczyszczony obiekt albo rzucają GameError. */
@@ -21,15 +22,58 @@ function asInt(value, min, max, label) {
   return value;
 }
 
+function asOneOf(value, allowed, label) {
+  if (!allowed.includes(value)) fail(`${label}: nieprawidłowa wartość.`);
+  return value;
+}
+
 function asChoice(value) {
   if (value !== 'rocket' && value !== 'not') fail('Odpowiedź musi być ROCKET albo NOT.');
   return value;
 }
 
+// \p{C} usuwa znaki sterujące i niewidoczne (także odwracające kierunek tekstu)
+const cleanText = (value) => value.slice(0, 200).normalize('NFC').replace(/\p{C}/gu, '').replace(/\s+/gu, ' ').trim();
+
+function asText(value, max, label) {
+  if (typeof value !== 'string') fail(`${label}: brak tekstu.`);
+  const text = cleanText(value);
+  if ([...text].length > max) fail(`${label}: najwyżej ${max} znaków.`);
+  if (!normalizeAnswer(text)) fail(`${label}: wpisz co najmniej jedną literę lub cyfrę.`);
+  return text;
+}
+
+function asList(value, min, max, label) {
+  if (!Array.isArray(value) || value.length < min || value.length > max) fail(`${label}: od ${min} do ${max}.`);
+  return value;
+}
+
+function requireDistinct(texts) {
+  if (new Set(texts.map(normalizeAnswer)).size !== texts.length) fail('Dwie odpowiedzi są takie same.');
+}
+
+function asQuestion(p) {
+  if (p.kind === undefined || p.kind === 'classic') return { kind: 'classic', answer: asChoice(p.answer) };
+  if (p.kind === 'choice') {
+    const options = asList(p.options, config.optionsMin, config.optionsMax, 'Liczba opcji')
+      .map((o) => ({ text: asText(asObject(o).text, config.answerMax, 'Opcja'), correct: o.correct === true }));
+    requireDistinct(options.map((o) => o.text));
+    if (!options.some((o) => o.correct)) fail('Zaznacz co najmniej jedną poprawną opcję.');
+    if (options.every((o) => o.correct)) fail('Co najmniej jedna opcja musi być błędna.');
+    return { kind: 'choice', options };
+  }
+  if (p.kind === 'chat') {
+    const answers = asList(p.answers, 1, config.chatAnswersMax, 'Liczba odpowiedzi')
+      .map((a) => asText(a, config.answerMax, 'Odpowiedź'));
+    requireDistinct(answers);
+    return { kind: 'chat', answers };
+  }
+  return fail('Nieznany tryb rundy.');
+}
+
 function asNick(value) {
   if (typeof value !== 'string') fail('Wpisz nick.');
-  // \p{C} usuwa znaki sterujące i niewidoczne (także odwracające kierunek tekstu)
-  const nick = value.slice(0, 200).normalize('NFC').replace(/\p{C}/gu, '').replace(/\s+/gu, ' ').trim();
+  const nick = cleanText(value);
   const length = [...nick].length;
   if (length < config.nickMin || length > config.nickMax) {
     fail(`Nick musi mieć od ${config.nickMin} do ${config.nickMax} znaków.`);
@@ -64,10 +108,14 @@ export const validators = {
   join: (p) => ({ code: asCode(asObject(p).code), nick: asNick(p.nick) }),
   resume: (p) => ({ code: asCode(asObject(p).code), token: asId(p.token) }),
   player: (p) => ({ playerId: asId(asObject(p).playerId) }),
-  vote: (p) => ({ roundId: asId(asObject(p).roundId), choice: asChoice(p.choice) }),
+  vote: (p) => ({ roundId: asId(asObject(p).roundId), choice: asId(p.choice) }),
+  guess: (p) => ({ roundId: asId(asObject(p).roundId), text: asText(p.text, config.guessMax, 'Odpowiedź') }),
+  accept: (p) => ({ roundId: asId(asObject(p).roundId), messageId: asId(p.messageId) }),
   settings: (p) => {
     const patch = {};
     const input = asObject(p);
+    if (input.mode !== undefined) patch.mode = asOneOf(input.mode, ['classic', 'custom'], 'Tryb gry');
+    if (input.answerStyle !== undefined) patch.answerStyle = asOneOf(input.answerStyle, ['choice', 'chat'], 'Sposób odpowiadania');
     if (input.roundSeconds !== undefined) {
       patch.roundSeconds = asInt(input.roundSeconds, config.roundSecondsMin, config.roundSecondsMax, 'Czas rundy');
     }
@@ -79,7 +127,7 @@ export const validators = {
     return patch;
   },
   round: (p) => ({
-    answer: asChoice(asObject(p).answer),
+    question: asQuestion(asObject(p)),
     crop: asCrop(p.crop),
     full: asBuffer(p.full, 'Zdjęcie'),
     fragment: asBuffer(p.fragment, 'Fragment'),

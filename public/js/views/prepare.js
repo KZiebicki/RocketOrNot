@@ -2,8 +2,8 @@ import { h, icon } from '../dom.js';
 import { CropEditor } from '../editor/cropEditor.js';
 import { ACCEPT, exportRound, imageFromClipboard, imageFromTransfer, loadImage } from '../editor/imageLoader.js';
 import { toast } from '../ui/feedback.js';
-import { ANSWERS } from '../ui/parts.js';
-import { roundTimeControl } from '../ui/settings.js';
+import { modeControls, roundTimeControl } from '../ui/settings.js';
+import { answerEditor } from './answerEditor.js';
 
 const roundLabel = (s) => `Runda ${s.roundNumber + 1}${s.settings.totalRounds ? ` z ${s.settings.totalRounds}` : ''}`;
 
@@ -12,7 +12,6 @@ export function prepareView(state, ctx) {
   let latest = state;
   let source = null;
   let editor = null;
-  let answer = null;
   let sending = false;
 
   const file = h('input', { type: 'file', accept: ACCEPT, hidden: true, onchange: () => { if (file.files[0]) open(file.files[0]); file.value = ''; } });
@@ -33,10 +32,9 @@ export function prepareView(state, ctx) {
   const preview = h('canvas.preview-canvas', { width: 1, height: 1 });
   const previewNote = h('p.muted');
   const previewBox = h('div.preview', h('h3', 'To zobaczą gracze'), h('div.preview-stage', preview), previewNote);
-  const answerButtons = ['rocket', 'not'].map((value) => h('button.btn.answer-pick', {
-    type: 'button', 'data-answer': value, 'aria-pressed': 'false',
-    onclick: () => { answer = value; refresh(); },
-  }, icon(ANSWERS[value].icon), ANSWERS[value].label));
+  const mode = modeControls(state.settings, ctx);
+  const answers = answerEditor({ onchange: () => refresh() });
+  answers.update(state.settings);
   const time = roundTimeControl(state.settings, ctx);
   const start = h('button.btn.primary.big', { type: 'button', onclick: launch }, 'START ROUND');
   const hint = h('p.muted');
@@ -45,10 +43,11 @@ export function prepareView(state, ctx) {
 
   const el = h('div.prepare',
     h('header.stage-head', title, change),
+    h('div.mode-box', mode.els),
     h('div.prepare-grid', workspace,
       h('div.prepare-side', previewBox,
-        h('div', h('h3', 'Co jest na zdjęciu?'), h('div.answer-picks', { role: 'group', 'aria-label': 'Prawidłowa odpowiedź' }, answerButtons)),
-        time.el, start, hint)),
+        answers.el, time.el)),
+    h('div.prepare-action', hint, start),
     file);
 
   async function open(blob) {
@@ -57,7 +56,7 @@ export function prepareView(state, ctx) {
       const canvas = await loadImage(blob);
       editor?.destroy();
       source = canvas;
-      answer = null; // nowe zdjęcie = nowa decyzja, żeby nie poszła odpowiedź od poprzedniego
+      answers.resetPick();
       editor = new CropEditor(source, { onchange: drawPreview });
       workspace.replaceChildren(editor.el);
       refresh();
@@ -79,11 +78,9 @@ export function prepareView(state, ctx) {
   function refresh() {
     const enough = latest.players.some((p) => p.connected && p.id !== latest.hostId);
     const missing = !source ? 'Najpierw dodaj zdjęcie.'
-      : !answer ? 'Zaznacz, co naprawdę jest na zdjęciu.'
-        : !enough ? 'Żaden gracz nie jest teraz online.' : '';
+      : answers.missing() || (enough ? '' : 'Żaden gracz nie jest teraz online.');
     previewBox.hidden = !source;
     change.hidden = !source;
-    for (const b of answerButtons) b.setAttribute('aria-pressed', b.dataset.answer === answer);
     start.disabled = Boolean(missing) || sending;
     start.textContent = sending ? 'Wysyłanie…' : 'START ROUND';
     hint.textContent = missing;
@@ -94,7 +91,7 @@ export function prepareView(state, ctx) {
     refresh();
     try {
       const images = await exportRound(source, editor.selection);
-      await ctx.request('round:start', { answer, ...images }, { timeout: 60_000 });
+      await ctx.request('round:start', { ...answers.value(), ...images }, { timeout: 60_000 });
     } catch (e) {
       toast(e.message, 'error');
     }
@@ -119,6 +116,7 @@ export function prepareView(state, ctx) {
   on('paste', (e) => {
     const pasted = imageFromTransfer(e.clipboardData);
     if (pasted) open(pasted);
+    else if (e.target.closest?.('input')) return; // zwykłe wklejanie tekstu do pola
     else toast('W schowku nie ma zdjęcia.', 'error');
   });
 
@@ -128,6 +126,8 @@ export function prepareView(state, ctx) {
     update(s) {
       latest = s;
       title.textContent = roundLabel(s);
+      mode.update(s.settings);
+      answers.update(s.settings);
       time.set(s.settings.roundSeconds);
       refresh();
     },

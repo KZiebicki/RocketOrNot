@@ -4,8 +4,8 @@ import { config } from '../config.js';
  * Punkty za jeden głos.
  * Bonus za szybkość jest proporcjonalny do czasu, który został na zegarze serwera.
  */
-export function scoreVote({ choice, answer, votedAt, startedAt, endsAt, speedBonus }) {
-  if (choice !== answer) return { base: 0, bonus: 0, total: 0 };
+export function scoreVote({ correct, votedAt, startedAt, endsAt, speedBonus }) {
+  if (!correct) return { base: 0, bonus: 0, total: 0 };
   const share = Math.min(1, Math.max(0, (endsAt - votedAt) / (endsAt - startedAt)));
   const bonus = speedBonus ? Math.round(config.pointsSpeedMax * share) : 0;
   return { base: config.pointsCorrect, bonus, total: config.pointsCorrect + bonus };

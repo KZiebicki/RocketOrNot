@@ -2,6 +2,8 @@
 
 Przeglądarkowa gra multiplayer. Host pokazuje mały fragment zdjęcia, a gracze zgadują: **ROCKET** czy **NOT**? Pełne zdjęcie dostają wyłącznie ci, którzy się pomylili albo nie zdążyli zagłosować.
 
+W drugim trybie host sam wpisuje prawidłową odpowiedź (lub kilka), a gracze wybierają z listy albo zgadują na czacie.
+
 Node.js, Express i Socket.IO, frontend w czystym JavaScripcie bez kroku budowania. Bez bazy danych i bez płatnych usług.
 
 ## Uruchomienie lokalne
@@ -52,6 +54,23 @@ Stan na grudzień 2026, źródło: [dokumentacja Render](https://render.com/docs
 | Limit transferu | Zdjęcia są pomniejszane i kompresowane przed wysłaniem. |
 | Jedna instancja | Serwer trzyma stan w pamięci i jest do tego przystosowany. |
 
+## Tryby gry
+
+Tryb wybiera host w lobby. Może go też zmienić przed każdą rundą.
+
+| Tryb | Co ustala host | Co robią gracze |
+| --- | --- | --- |
+| **Rocket or Not** | ROCKET albo NOT | Klikają jeden z dwóch przycisków |
+| **Własna odpowiedź, opcje do wyboru** | Od 2 do 6 opcji, w tym co najmniej jedna poprawna i jedna błędna | Wybierają jedną; kolejność jest losowa |
+| **Własna odpowiedź, czat** | Od 1 do 10 zaliczanych odpowiedzi | Piszą dowolnie wiele razy, aż trafią |
+
+Na czacie:
+
+- Wielkość liter, polskie znaki i interpunkcja nie mają znaczenia. Literówka nie zalicza, ale gracz widzi „Blisko!”.
+- Błędne wpisy widzą wszyscy. Treść trafień, literówek i zdań zawierających odpowiedź widzą tylko autor wpisu i autor zdjęcia.
+- Host może kliknąć **Uznaj** przy odpowiedzi, której nie przewidział. Zalicza się każdemu, kto napisał to samo, z czasem jego wpisu.
+- Błędne próby nie odejmują punktów. Bonus za szybkość liczy się od chwili trafienia.
+
 ## Zasady
 
 - Trafienie: **100 punktów** i do **50** za szybkość, proporcjonalnie do czasu, który został na zegarze serwera.
@@ -60,7 +79,7 @@ Stan na grudzień 2026, źródło: [dokumentacja Render](https://render.com/docs
 - Runda kończy się, gdy zagłosują wszyscy gracze online, gdy minie czas albo gdy zakończy ją host.
 - Host może przekazać swoją rolę, żeby zdjęcia wybierał ktoś inny.
 
-Skróty: w głosowaniu `R` i `N`; w edytorze strzałki przesuwają ramkę, `Shift` + strzałki zmieniają jej rozmiar, `+` i `-` przybliżają.
+Skróty: w głosowaniu `R` i `N`, a przy własnych opcjach cyfry `1`–`6`; w edytorze strzałki przesuwają ramkę, `Shift` + strzałki zmieniają jej rozmiar, `+` i `-` przybliżają.
 
 ## Architektura
 
@@ -73,6 +92,8 @@ server/
   sockets/validate.js   walidacja wszystkich danych wejściowych
   game/Room.js          pokój: gracze, fazy, rundy, rozłączenia, wysyłanie zdjęć
   game/RoomManager.js   rejestr pokoi i sprzątanie
+  game/question.js      pytanie rundy: ROCKET/NOT, opcje albo czat
+  game/matching.js      porównywanie odpowiedzi wpisanych ręcznie
   game/scoring.js       punkty i ranking
   game/views.js         stan przefiltrowany dla konkretnego gracza
   images/               kontrola JPEG, usuwanie metadanych, limit pamięci
@@ -94,7 +115,7 @@ Fazy gry: `lobby → prepare → voting → results → (prepare | finished) →
 2. Serwer usuwa z obu plików metadane. EXIF może zawierać miniaturę całego zdjęcia i lokalizację.
 3. Zdjęcia są tylko w pamięci serwera. Nie mają adresu URL i nie trafiają na dysk.
 4. W kodzie nie ma rozgłaszania do pokoju. `Room#sendImages` decyduje osobno o każdej osobie, a pełny plik wysyła dopiero po rundzie i tylko po błędnej odpowiedzi lub braku głosu.
-5. Prawidłowa odpowiedź nie pojawia się w danych gracza przed końcem rundy.
+5. Prawidłowa odpowiedź nie pojawia się w danych gracza przed końcem rundy, także na czacie (`Room#chatMessageFor`).
 
 Pilnuje tego test `pełne zdjęcie dostają wyłącznie ci, którzy się pomylili lub nie zagłosowali`, który sprawdza wszystko, co przyszło do gracza siecią.
 

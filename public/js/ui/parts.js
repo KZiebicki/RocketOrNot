@@ -15,6 +15,27 @@ export const answerTag = (answer) => h('span.answer-tag', { 'data-answer': answe
 export const avatar = ({ nick, color }) =>
   h('span.avatar', { 'data-color': color, 'aria-hidden': 'true' }, [...nick][0].toLocaleUpperCase('pl'));
 
+/** Prawidłowe odpowiedzi rundy: ROCKET/NOT albo teksty wpisane przez hosta. */
+export const answerTags = ({ kind, answers }) => (kind === 'classic'
+  ? answerTag(answers[0])
+  : h('span.answer-tags', answers.map((text) => h('span.answer-tag.own', text))));
+
+export const answersLabel = ({ answers }) => (answers.length > 1 ? 'Prawidłowe odpowiedzi: ' : 'Prawidłowa odpowiedź: ');
+
+/** Przełącznik z kilku wykluczających się opcji. */
+export function segmented({ label, options, value, onchange }) {
+  const buttons = options.map(([id, text]) => h('button.segment', {
+    type: 'button', onclick: () => { if (id !== current) { set(id); onchange(id); } },
+  }, text));
+  let current;
+  const set = (next) => {
+    current = next;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', options[i][0] === next));
+  };
+  set(value);
+  return { el: h('div.setting.stacked', h('span', label), h('div.segments', { role: 'group', 'aria-label': label }, buttons)), set };
+}
+
 /** Narożniki kadru – znak rozpoznawczy gry: „widzisz tylko to, co w ramce”. */
 export const corners = () => ['tl', 'tr', 'bl', 'br'].map((c) => h(`i.corner.${c}`, { 'aria-hidden': 'true' }));
 

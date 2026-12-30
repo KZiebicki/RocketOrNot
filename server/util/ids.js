@@ -20,3 +20,13 @@ export const createId = () => randomBytes(6).toString('base64url');
 
 /** Sekretny token sesji – zna go tylko jego właściciel i serwer. */
 export const createToken = () => randomBytes(24).toString('base64url');
+
+/** Tasowanie Fishera–Yatesa; zwraca nową tablicę. */
+export function shuffle(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}

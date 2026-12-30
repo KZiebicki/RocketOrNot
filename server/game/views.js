@@ -54,6 +54,8 @@ function buildRoundView(room, me) {
     participantCount: round.participants.size,
     participating,
     isAuthor,
+    kind: round.question.kind,
+    options: round.question.options, // bez informacji, które są poprawne
     myVote: round.votes.get(me.id)?.choice ?? null,
   };
 
@@ -62,7 +64,7 @@ function buildRoundView(room, me) {
     view.voters = [...round.participants].map((id) => ({ id, voted: round.votes.has(id) }));
   }
   // Odpowiedź przed końcem rundy zna tylko autor zdjęcia.
-  if (isAuthor || finished) view.answer = round.answer;
+  if (isAuthor || finished) view.answers = round.question.answers;
   if (finished) {
     view.results = round.results;
     view.isLast = room.isLastRound();

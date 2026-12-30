@@ -57,7 +57,7 @@ h1 .logo-or { font-size: .4em; --t: 4px; margin: .1em 0 .1em .1em; }
 .dropzone > .icon { font-size: 2.6rem; color: var(--ember); }
 .dropzone-title { font: 700 1.25rem/1.3 var(--display); }
 .dragging .dropzone, .dragging .crop-stage { border-color: var(--ember); background: rgb(255 154 61 / .1); }
-.crop-stage { position: relative; height: min(34rem, calc(100dvh - 13.5rem)); min-height: 19rem; border: 2px solid var(--line); border-radius: 14px; background: var(--deep); overflow: hidden; }
+.crop-stage { position: relative; height: min(34rem, calc(100dvh - 17.5rem)); min-height: 19rem; border: 2px solid var(--line); border-radius: 14px; background: var(--deep); overflow: hidden; }
 .crop-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .crop-canvas:focus-visible { outline-offset: -4px; }
 .crop-tools { display: flex; justify-content: space-between; gap: .75rem; margin-top: .6rem; }
@@ -65,13 +65,24 @@ h1 .logo-or { font-size: .4em; --t: 4px; margin: .1em 0 .1em .1em; }
 .zoom-label { min-width: 3.4rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .prepare-side { display: grid; gap: 1.1rem; }
 .prepare-side h3 { margin-bottom: .5rem; }
-.preview-stage { display: grid; place-items: center; height: 9.5rem; border-radius: 12px; background: var(--deep); overflow: hidden; }
-.preview-canvas { width: min(100%, 9.5rem * var(--ratio, 1)); aspect-ratio: var(--ratio, 1); }
+.preview-stage { display: grid; place-items: center; height: 8rem; border-radius: 12px; background: var(--deep); overflow: hidden; }
+.preview-canvas { width: min(100%, 8rem * var(--ratio, 1)); aspect-ratio: var(--ratio, 1); }
 .preview .muted { margin-top: .35rem; }
 .answer-picks { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .answer-pick { padding-inline: .4rem; font-size: .92rem; }
 .answer-pick[aria-pressed='false'] { background: var(--panel-2); color: var(--muted); --edge: #0c1339; }
 .answer-pick[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: 2px; }
+.mode-box { display: flex; flex-wrap: wrap; gap: .6rem 2rem; margin-bottom: 1.1rem; }
+.mode-box .setting { flex-direction: row; align-items: center; gap: .8rem; }
+.mode-box .setting > span { color: var(--muted); font-weight: 600; font-size: .95rem; }
+.mode-box .segment { padding-inline: 1rem; }
+/* START ROUND: na dużym ekranie zawsze na wierzchu, na telefonie na końcu formularza */
+.prepare { display: grid; grid-template: 'head action' auto 'mode mode' auto 'main main' auto / auto minmax(0, 1fr); column-gap: 1rem; }
+.prepare .stage-head { grid-area: head; }
+.prepare .mode-box { grid-area: mode; }
+.prepare-grid { grid-area: main; }
+.prepare-action { grid-area: action; display: flex; align-items: center; justify-content: flex-end; gap: 1rem; margin-bottom: 1rem; text-align: right; }
+.prepare-action .btn { flex: none; min-height: 3.25rem; }
 .prepare-side .setting { flex-direction: column; align-items: stretch; gap: .5rem; font-weight: 600; }
 .prepare-side .setting > span { color: var(--muted); font-size: .95rem; }
 .prepare-side .stepper { justify-content: space-between; }
@@ -98,7 +109,32 @@ h1 .logo-or { font-size: .4em; --t: 4px; margin: .1em 0 .1em .1em; }
 .voter-list li { display: flex; align-items: center; gap: .6rem; min-height: 2.5rem; color: var(--muted); }
 .voter-list b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .voter-list .voted .icon { color: var(--good); }
-.host-vote .panel .btn { width: 100%; }
+.host-vote .panel > .btn { width: 100%; }
+
+/* Opcje wpisane przez hosta */
+.vote.options { --maxh: clamp(10rem, 100dvh - 17.5rem - var(--rows) * 4.75rem, 34rem); --rows: 1; }
+.vote.rows-2 { --rows: 2; }
+.vote.rows-3 { --rows: 3; }
+.options .vote-controls { min-height: 0; gap: .75rem; }
+.option-btn { --bg: var(--tone, #7fb8ff); --edge: rgb(0 0 0 / .45); --ink: #0b1238; justify-content: flex-start; min-height: 4rem; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: 1.1rem; }
+.option-btn[data-color='1'] { --tone: #ffb067; } .option-btn[data-color='2'] { --tone: #6fe3b0; } .option-btn[data-color='3'] { --tone: #ff9fae; }
+.option-btn[data-color='4'] { --tone: #c5acff; } .option-btn[data-color='5'] { --tone: #ffe07a; }
+.option-btn.picked:disabled { opacity: 1; }
+.option-btn > span:last-child { min-width: 0; }
+.option-key { display: grid; place-items: center; flex: none; width: 1.8rem; height: 1.8rem; border-radius: 7px; background: #0b1238; color: #fff; font: 700 .85rem/1 var(--display); }
+.options .vote-saved { min-height: 6rem; }
+
+/* Zgadywanie na czacie */
+.chat-vote { grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.1rem 2rem; align-items: start; --maxh: clamp(11rem, 100dvh - 12rem, 38rem); }
+.chat-vote .fuse { grid-column: 1 / -1; }
+.chat-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .7rem; height: min(34rem, 100dvh - 11.5rem); padding: .9rem; border-radius: 16px; background: var(--panel); }
+.chat-panel .vote-count { text-align: left; }
+.chat-vote .vote-saved { min-height: 5rem; padding: .6rem; background: var(--panel-2); font-size: 1rem; text-align: center; }
+.host-vote-grid:has(.host-chat) { grid-template-columns: minmax(0, 1fr) 20rem; }
+.host-chat .btn.small { padding-inline: .6rem; }
+.host-chat .chat-list { max-height: min(20rem, 40dvh); margin: .4rem 0 1rem; }
+.own-answers { margin-bottom: 1rem; }
+.outcome li .their-answer { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; min-width: 0; }
 
 /* ── Wynik gracza ── */
 .result { display: grid; justify-items: center; gap: 1rem; text-align: center; }
@@ -139,12 +175,19 @@ h1 .logo-or { font-size: .4em; --t: 4px; margin: .1em 0 .1em .1em; }
 
 /* ── Mniejsze ekrany ── */
 @media (max-width: 75rem) {
-  .prepare-grid, .host-vote-grid { grid-template-columns: minmax(0, 1fr); }
+  .prepare-grid, .host-vote-grid, .host-vote-grid:has(.host-chat) { grid-template-columns: minmax(0, 1fr); }
   .host-vote { --maxh: clamp(11rem, 45dvh, 26rem); }
   .prepare-side { grid-template-columns: 1fr 1fr; align-items: start; }
-  .prepare-side .btn.big, .prepare-side > .muted { grid-column: 1 / -1; }
 }
+@media (max-width: 75rem) and (min-width: 56.01rem) { .chat-vote { grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.1rem; } }
 @media (max-width: 56rem) {
+  .chat-vote { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); align-items: stretch; gap: .7rem; height: calc(var(--visible, 100dvh) - 5.2rem); min-height: 17rem; --maxh: calc(var(--visible, 100dvh) * .36); scroll-margin-top: .5rem; }
+  .chat-vote .photo { align-self: start; }
+  .chat-panel { height: auto; min-height: 0; padding: .6rem; gap: .4rem; }
+  /* Otwarta klawiatura: cały widoczny obszar dla zdjęcia, wpisów i pola */
+  .vote.chat-vote.typing { height: calc(var(--visible, 100dvh) - 1rem); min-height: 0; --maxh: calc(var(--visible, 100dvh) * .3); }
+  .typing .vote-count { display: none; }
+  .typing .chat-panel { grid-template-rows: minmax(0, 1fr) auto; }
   .layout { grid-template-columns: minmax(0, 1fr); }
   .home { grid-template-columns: minmax(0, 28rem); align-content: start; gap: 2.5rem; }
   h1.logo { display: flex; font-size: clamp(1.75rem, 9.2vw, 3.2rem); gap: .22em; }
@@ -161,7 +204,12 @@ h1 .logo-or { font-size: .4em; --t: 4px; margin: .1em 0 .1em .1em; }
   .lobby, .invite { grid-template-columns: minmax(0, 1fr); }
   .prepare-side { grid-template-columns: minmax(0, 1fr); }
   .crop-stage { height: 52dvh; }
+  .prepare { grid-template: 'head' auto 'mode' auto 'main' auto 'action' auto / minmax(0, 1fr); }
+  .prepare-action { flex-direction: column; margin: 1.2rem 0 0; }
+  .mode-box .setting { flex: 1 1 100%; flex-direction: column; align-items: stretch; gap: .35rem; }
   .vote { min-height: calc(100dvh - 5.5rem); align-content: space-between; --maxh: clamp(10rem, 100dvh - 23rem, 30rem); }
+  .vote.options { --maxh: clamp(9rem, 100dvh - 17rem - var(--rows) * 4.75rem, 30rem); }
+  .vote.chat-vote { min-height: 17rem; align-content: stretch; --maxh: calc(var(--visible, 100dvh) * .36); }
   .host-vote { min-height: 0; }
   .vote-controls, .vote-btn { min-height: 7rem; }
   .vote-btn { flex-direction: column; }

@@ -3,7 +3,7 @@ import { session } from './session.js';
 
 /**
  * Warstwa sieciowa: połączenie, wznawianie sesji, żądania z potwierdzeniem i zegar serwera.
- * Zdarzenia: 'state', 'image', 'closed' (reason), 'online' (bool).
+ * Zdarzenia: 'state', 'image', 'chat', 'closed' (reason), 'online' (bool).
  */
 class Net extends EventTarget {
   #socket = io({ autoConnect: false, reconnectionDelayMax: 4000 });
@@ -22,6 +22,7 @@ class Net extends EventTarget {
       this.#emit('state', state);
     });
     socket.on('round:image', (image) => this.#emit('image', image));
+    socket.on('round:chat', (chat) => this.#emit('chat', chat));
     socket.on('room:closed', ({ reason }) => {
       if (reason === 'replaced') session.detach();
       else session.clear();

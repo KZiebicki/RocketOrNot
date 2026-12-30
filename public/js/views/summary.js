@@ -1,5 +1,5 @@
 import { h, icon } from '../dom.js';
-import { answerTag, avatar } from '../ui/parts.js';
+import { answersLabel, answerTags, avatar } from '../ui/parts.js';
 
 const OUTCOMES = {
   correct: { icon: 'check', label: 'Trafili' },
@@ -10,6 +10,7 @@ const OUTCOMES = {
 /** Podsumowanie rundy: kto trafił, kto nie i za ile. Ranking stoi obok. */
 export function summaryView(state, ctx) {
   const { round } = state;
+  const classic = round.kind === 'classic';
   const mine = round.results.find((r) => r.id === state.me.id);
   const action = h('div.summary-action');
 
@@ -18,7 +19,7 @@ export function summaryView(state, ctx) {
     return people.length > 0 && h('section.outcome', { 'data-outcome': outcome },
       h('h2', icon(name), `${label}: ${people.length}`),
       h('ul', people.map((r) => h('li', avatar(r), h('b', r.nick),
-        r.choice && r.choice !== round.answer && h('span.muted', `głos: ${r.choice.toUpperCase()}`),
+        r.choice && outcome === 'wrong' && h('span.muted.their-answer', `${round.kind === 'chat' ? 'ostatni wpis' : 'głos'}: ${r.choice}`),
         h('span.gain', r.total ? `+${r.total}` : '0')))));
   });
 
@@ -38,8 +39,9 @@ export function summaryView(state, ctx) {
   return {
     el: h('div.summary',
       h('header.stage-head',
-        h('h1', `Runda ${state.roundNumber}: `, answerTag(round.answer)),
+        h('h1', `Runda ${state.roundNumber}${classic ? ': ' : ''}`, classic && answerTags(round)),
         mine && mine.outcome !== 'correct' && h('button.btn.ghost', { type: 'button', onclick: () => ctx.showResult() }, icon('image'), 'Wróć do zdjęcia')),
+      !classic && h('p.own-answers', answersLabel(round), answerTags(round)),
       round.results.length ? h('div.outcomes', groups) : h('p.muted', 'Nikt nie brał udziału w tej rundzie.'),
       action),
     update,

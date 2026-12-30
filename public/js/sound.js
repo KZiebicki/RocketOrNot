@@ -33,6 +33,7 @@ const EFFECTS = {
   start: () => { tone(220, { slideTo: 660, length: 0.35, type: 'sawtooth', volume: 0.07 }); tone(880, { at: 0.3, length: 0.2 }); },
   vote: () => { tone(520, { length: 0.08 }); tone(780, { at: 0.07, length: 0.12 }); },
   tick: () => tone(1100, { length: 0.05, type: 'square', volume: 0.05 }),
+  miss: () => tone(240, { slideTo: 190, length: 0.12, volume: 0.09 }),
   correct: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, { at: i * 0.08, length: 0.22 })),
   wrong: () => { tone(300, { slideTo: 110, length: 0.5, type: 'sawtooth', volume: 0.08 }); },
   win: () => [523, 523, 523, 698, 880, 1047].forEach((f, i) => tone(f, { at: i * 0.13, length: i === 5 ? 0.7 : 0.16 })),

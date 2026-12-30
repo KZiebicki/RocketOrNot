@@ -110,7 +110,11 @@ export function attachSockets(httpServer, { config = defaultConfig } = {}) {
     // ── Gracz ──
     on('vote:cast', 'player', validators.vote, (vote, { room, player }) => { room.castVote(player, vote); });
 
+    on('guess:send', 'player', validators.guess, (guess, { room, player }) => ({ verdict: room.sendGuess(player, guess) }));
+
     // ── Host ──
+    // 'player', bo prawo do uznawania ma autor zdjęcia, a nie ktoś, kto przejął rolę hosta w trakcie rundy.
+    on('guess:accept', 'player', validators.accept, (accept, { room, player }) => { room.acceptGuess(player, accept); });
     on('host:settings', 'host', validators.settings, (patch, { room }) => { room.updateSettings(patch); });
     on('host:kick', 'host', validators.player, ({ playerId }, { room }) => { room.kick(playerId); });
     on('host:transfer', 'host', validators.player, ({ playerId }, { room }) => { room.transferHost(playerId); });
@@ -119,10 +123,10 @@ export function attachSockets(httpServer, { config = defaultConfig } = {}) {
     on('game:reset', 'host', validators.none, (_, { room }) => { room.resetGame(); });
     on('round:finish', 'host', validators.none, (_, { room }) => { room.finishRound(); });
     on('round:next', 'host', validators.none, (_, { room }) => { room.nextRound(); });
-    on('round:start', 'host', validators.round, ({ answer, crop, full, fragment }, { room }) => {
+    on('round:start', 'host', validators.round, ({ question, crop, full, fragment }, { room }) => {
       const images = createRoundImages({ full, fragment });
       try {
-        room.startRound({ answer, crop, images });
+        room.startRound({ question, crop, images });
       } catch (error) {
         images.release();
         throw error;

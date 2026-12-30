@@ -19,10 +19,25 @@ export const config = Object.freeze({
   nickMax: 16,
 
   // Ustawienia gry
-  defaults: Object.freeze({ roundSeconds: 20, totalRounds: 10, speedBonus: true }),
+  defaults: Object.freeze({
+    mode: 'classic', // 'classic' = ROCKET/NOT, 'custom' = odpowiedzi wpisane przez hosta
+    answerStyle: 'choice', // tryb 'custom': 'choice' = wybór z opcji, 'chat' = wpisywanie na czacie
+    roundSeconds: 20,
+    totalRounds: 10,
+    speedBonus: true,
+  }),
   roundSecondsMin: 5,
   roundSecondsMax: 120,
   totalRoundsMax: 50, // 0 = bez limitu
+
+  // Tryb własnych odpowiedzi
+  answerMax: 40, // znaków w jednej odpowiedzi
+  optionsMin: 2,
+  optionsMax: 6,
+  chatAnswersMax: 10,
+  guessMax: 60,
+  guessIntervalMs: 500, // najkrótsza przerwa między wiadomościami jednego gracza
+  chatHistoryMax: 200,
 
   // Punktacja
   pointsCorrect: 100,

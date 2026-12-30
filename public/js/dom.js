@@ -40,6 +40,7 @@ const ICONS = {
   minus: '<path d="M5 12h14"/>',
   fit: '<rect x="4" y="6" width="16" height="12" rx="1.500"/><path d="M8 10v4M16 10v4"/>',
   rocket: '<path d="M12 1.500c3 2.600 4.200 6 4.200 9.500v6.500H7.800V11c0-3.500 1.200-6.900 4.200-9.500zm0 6.300a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.400 12v6.200l-3.900 2V16zM17.600 12v6.200l3.900 2V16zM10 18.800h4l-2 4.200z" fill="currentColor" fill-rule="evenodd" stroke="none"/>',
+  send: '<path d="M4 12l16-8-5 16-3.500-6.500z"/><path d="M11.500 13.500L20 4"/>',
   flag: '<path d="M6 21V4M6 5h12l-2.500 4L18 13H6"/>',
   not: '<circle cx="12" cy="12" r="8.500" stroke-width="3"/><path d="M6.200 6.200l11.600 11.600" stroke-width="3"/>',
 };

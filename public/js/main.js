@@ -5,6 +5,7 @@ import { sound } from './sound.js';
 import { confirmAction, toast } from './ui/feedback.js';
 import { logo } from './ui/parts.js';
 import { scoreboard } from './ui/scoreboard.js';
+import { chatVoteView } from './views/chat.js';
 import { finalView } from './views/final.js';
 import { homeView } from './views/home.js';
 import { lobbyView } from './views/lobby.js';
@@ -15,7 +16,7 @@ import { hostVoteView, voteView } from './views/vote.js';
 import { waitingView } from './views/waiting.js';
 
 const root = document.getElementById('app');
-const app = { state: null, images: {}, summaryFor: null };
+const app = { state: null, images: {}, chat: { roundId: null, messages: [] }, summaryFor: null };
 
 /** Narzędzia przekazywane widokom. */
 const ctx = {
@@ -45,7 +46,7 @@ function pickView(s) {
     case 'lobby': return ['lobby', lobbyView];
     case 'prepare': return s.me.isHost ? [`prepare:${s.roundNumber}`, prepareView] : ['waiting', waitingView];
     case 'voting':
-      if (round.participating) return [`vote:${round.id}`, voteView];
+      if (round.participating) return [`vote:${round.id}`, round.kind === 'chat' ? chatVoteView : voteView];
       return s.me.isHost || round.isAuthor ? [`host-vote:${round.id}`, hostVoteView] : ['waiting', waitingView];
     case 'results': {
       const personal = round.results.some((r) => r.id === s.me.id) && app.summaryFor !== round.id;
@@ -65,7 +66,8 @@ function render() {
   if (state && !shell) root.replaceChildren((shell = createShell(state)).el);
   if (!state && shell) shell = null;
 
-  if (key !== current.key) {
+  const created = key !== current.key;
+  if (created) {
     current.view?.destroy?.();
     current = { key, view: create(state, ctx) };
     (shell ? shell.stage : root).replaceChildren(current.view.el);
@@ -74,6 +76,11 @@ function render() {
 
   shell?.update(state);
   current.view.images?.(app.images);
+  if (created) showChat();
+}
+
+function showChat() {
+  if (app.state?.round) current.view?.chat?.(app.chat.roundId === app.state.round.id ? app.chat.messages : []);
 }
 
 // ───────────── Obudowa: pasek u góry i ranking ─────────────
@@ -176,6 +183,15 @@ net.addEventListener('image', ({ detail: { roundId, kind, data, crop } }) => {
   app.images[kind] = URL.createObjectURL(new Blob([data], { type: 'image/jpeg' }));
   if (crop) app.images.crop = crop;
   current.view?.images?.(app.images);
+});
+
+net.addEventListener('chat', ({ detail: { roundId, message, messages } }) => {
+  if (messages) app.chat = { roundId, messages }; // pełna historia (powrót do gry, uznanie odpowiedzi)
+  else {
+    if (app.chat.roundId !== roundId) app.chat = { roundId, messages: [] };
+    app.chat.messages.push(message);
+  }
+  showChat();
 });
 
 net.addEventListener('online', () => { if (app.state) render(); });
